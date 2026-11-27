@@ -1,4 +1,4 @@
-# Module 1 : Classical Planning
+# Module 1.1 : Classical Planning
 
 Run the RRT examples (either 2D or 3D) using
 ```bash

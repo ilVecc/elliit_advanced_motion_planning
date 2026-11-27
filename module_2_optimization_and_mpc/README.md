@@ -1,4 +1,4 @@
-# Module 2 : Optimization-based control and MPC
+# Module 2.1 and 2.2 : Optimization-based control and MPC
 
 Run the Fast Path Planner using
 ```bash
@@ -15,4 +15,4 @@ but this only works on the Armon robot in Linköping ;-)
 ## AI usage disclaimer
 _Handcrafted._
 
-These files contain no trace of AI, which was only asked to "give me a simple 3D visualization library".
+These files contain no trace of AI.
