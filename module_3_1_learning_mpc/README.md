@@ -1,4 +1,4 @@
-# Module 3.1 : Optimization-based control and MPC
+# Module 3.1 : Learning-based MPC
 
 Run the `Cautious MPC using GPR` controller using
 ```bash
