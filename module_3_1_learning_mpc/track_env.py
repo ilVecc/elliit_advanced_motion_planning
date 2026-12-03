@@ -6,7 +6,7 @@ from scipy.stats import chi2
 import matplotlib.pyplot as plt
 from matplotlib.patches import Ellipse, Polygon
 
-from module_3_1_learning_mpc.cautious_mpc import MPCResult
+from cautious_mpc import MPCResult
 
 
 Array = NDArray[np.float64]

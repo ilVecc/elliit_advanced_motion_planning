@@ -153,49 +153,52 @@ def run_demo(save_path=None, steps=None):
     from track_env import TrackVisualizer
 
     track = RomanCircusTrack()
-    env = TrackEnvironment(track, dt=0.25, process_noise_std=(0.025, 0.025, 0.012), seed=7)
+    viz = TrackVisualizer(track)
+    env = TrackEnvironment(track, dt=0.025, process_noise_std=(0.005, 0.005, 0.0012), seed=7)
     
-    state = env.reset(s=track.length*0.05, lateral_offset=0.12)
+    state = env.reset(s=track.length*0.05, lateral_offset=track.half_width * env.rng.uniform(-1,+1))
     controller = make_controller(env)
     
-    visualizer = TrackVisualizer(track)
-    
     history = [state.copy()]
-    progress, _ = track.project(state[:2])
-    distance_driven = 0.0
+    s, _ = track.project(state[:2])
+    dist_total = 0.0
+    
     if not save_path:
         plt.show(block=False)
 
     step = 0
     while True:
-        if not save_path and not plt.fignum_exists(visualizer.fig.number):
+        if not save_path and not plt.fignum_exists(viz.fig.number):
             return
-        prediction = controller.solve(state)
-        if not prediction.success:
-            raise RuntimeError(f"MPC failed at step {step}: {prediction.message}")
+        
+        mpc_result = controller.solve(state)
+        if not mpc_result.success:
+            raise RuntimeError(f"MPC failed at step {step}: {mpc_result.message}")
 
-        done = distance_driven >= track.length if steps is None else step >= steps
+        done = dist_total >= track.length if steps is None else step >= steps
+        
         if not save_path or done:
-            visualizer.update(np.asarray(history), prediction)
+            viz.update(np.asarray(history), mpc_result)
         if done:
             break
         if not save_path:
             plt.pause(0.015)
 
-        state = env.step(prediction.inputs[0])
+        state = env.step(mpc_result.inputs[0])
+        
         history.append(state.copy())
-        controller.shift_warm_start(prediction)
-        new_progress, _ = track.project(state[:2])
+        controller.shift_warm_start(mpc_result)
+        s_new, _ = track.project(state[:2])
         # Unwrap the arc length when the vehicle crosses the start line.
-        advance = (new_progress - progress + track.length / 2) % track.length - track.length / 2
-        distance_driven += advance
-        progress = new_progress
+        dist = (s_new - s + track.length/2) % track.length - track.length/2
+        dist_total += dist
+        s = s_new
         step += 1
 
-    print(f"{step} controls applied, {distance_driven:.2f} m of centerline covered.")
+    print(f"{step} controls applied, {dist_total:.2f} m of centerline covered.")
     if save_path:
-        visualizer.fig.savefig(save_path, dpi=150, bbox_inches="tight")
-        plt.close(visualizer.fig)
+        viz.fig.savefig(save_path, dpi=150, bbox_inches="tight")
+        plt.close(viz.fig)
     else:
         plt.show(block=True)
 
