@@ -6,7 +6,7 @@ from glob import glob
 
 from expert_mpc import plot_episode
 
-filepaths_demos = sorted(glob("training_examples/demo_*.npz"))
+filepaths_demos = sorted(glob("demos_dataset/demo_*.npz"))
 
 ax = None
 for filepath in filepaths_demos:

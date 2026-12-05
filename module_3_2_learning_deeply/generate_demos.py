@@ -15,4 +15,4 @@ v_tgts = rng.normal(6.0, 1.0, (N,))
 for i, (x0, v_tgt) in enumerate(zip(x0s, v_tgts)):
     print(f"Running {i+1:03n} : {x0} {v_tgt}")
     demo = run_episode(x0, v_tgt)
-    np.savez(f"training_examples/demo_{i+1:03n}.npz", **demo)
+    np.savez(f"demos_dataset/demo_{i+1:03n}.npz", **demo)
