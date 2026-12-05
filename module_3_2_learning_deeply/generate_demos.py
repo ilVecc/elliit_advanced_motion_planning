@@ -2,7 +2,7 @@ import argparse
 from pathlib import Path
 import numpy as np
 
-from expert_mpc import run_episode
+from expert_mpc import rollout_mpc
 
 
 def main():
@@ -13,7 +13,7 @@ def main():
     args = parser.parse_args()
     
     # create output folder
-    args.output_folder.mkdir(exist_ok=True)
+    args.output_folder.mkdir(parents=True, exist_ok=True)
     
     # prepare initial states
     rng = np.random.default_rng(seed=args.seed)
@@ -25,7 +25,7 @@ def main():
     # generate and save episodes
     for i, (x0, v_tgt) in enumerate(zip(x0s, v_tgts)):
         print(f"Running {i+1:03n} : {x0} {v_tgt}")
-        demo = run_episode(x0, v_tgt)
+        demo = rollout_mpc(x0, v_tgt)
         np.savez(args.output_folder / f"demo_{i+1:03n}.npz", **demo)
 
 

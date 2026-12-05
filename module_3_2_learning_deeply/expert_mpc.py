@@ -111,7 +111,7 @@ def solve_mpc(x : Array, v_tgt : float, plan_init : Array) -> Array:
 
 
 
-def run_episode(x0=(0.0, 0.0, 0.0, 0.0), v_tgt=6.0):
+def rollout_mpc(x0=(0.0, 0.0, 0.0, 0.0), v_tgt=6.0):
     
     x = np.array(x0, dtype=float)
     if not (0 <= x[0] < S_GOAL and abs(x[1]) <= ROAD_HALF_WIDTH and 0 <= x[3] <= MAX_SPEED and 0 < v_tgt <= MAX_SPEED):
@@ -120,15 +120,17 @@ def run_episode(x0=(0.0, 0.0, 0.0, 0.0), v_tgt=6.0):
     hist_x, hist_u, hist_c = [x], [], []
     plan_prev = np.zeros((HORIZON, 2))
     for i in range(500):
+        # compute input using MPC
         plan = solve_mpc(x, v_tgt, plan_prev)
-        # select new values
         u = plan[0].copy()
-        c = stage_cost(x, u, v_tgt)
+        
+        # advance system
         x_new = system_step(x, u)
+        c = stage_cost(x, u, v_tgt)
         # save history
-        hist_c.append(c)
-        hist_u.append(u)
         hist_x.append(x_new)
+        hist_u.append(u)
+        hist_c.append(c)
 
         # check goal reached
         if x_new[0] >= S_GOAL:
@@ -215,7 +217,7 @@ def plot_episode(demo : dict, ax=None):
 if __name__ == "__main__":
     x0 = (0.0, 0.8, 0.0, 4.0)
     v_tgt = 6.0
-    demo = run_episode(x0, v_tgt)
+    demo = rollout_mpc(x0, v_tgt)
     
     np.savez("expert_demo.npz", **demo)
     
