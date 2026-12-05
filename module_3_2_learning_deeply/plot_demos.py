@@ -1,15 +1,24 @@
-"""Plot a run_episode() result or a saved expert_demo.npz from expert_mpc.py."""
+import argparse
+from pathlib import Path
 
-import matplotlib.pyplot as plt
 import numpy as np
-from glob import glob
+import matplotlib.pyplot as plt
 
 from expert_mpc import plot_episode
 
-filepaths_demos = sorted(glob("demos_dataset/demo_*.npz"))
 
-ax = None
-for filepath in filepaths_demos:
-    with np.load(filepath) as demo:
-        ax = plot_episode(demo, ax)
-plt.show()
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("data_folder", nargs="?", type=Path, default=Path("demos_dataset"))
+    args = parser.parse_args()
+    
+    filepaths_demos = sorted(args.data_folder.glob("demo_*.npz"))
+    
+    ax = None
+    for filepath in filepaths_demos:
+        with np.load(filepath) as demo:
+            ax = plot_episode(demo, ax)
+    plt.show()
+
+if __name__ == "__main__":
+    main()
