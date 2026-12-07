@@ -6,3 +6,4 @@ trimesh
 pyglet<2
 fastpathplanning
 scikit-learn
+tqdm
