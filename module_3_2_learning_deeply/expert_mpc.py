@@ -27,6 +27,7 @@ DT = 0.2                  # seconds per control update
 HORIZON = 12              # number of future inputs optimized at each update
 S_GOAL = 60.0             # m along the centerline
 
+MAX_STEPS = 500
 
 
 #
@@ -119,7 +120,7 @@ def rollout_mpc(x0=(0.0, 0.0, 0.0, 0.0), v_tgt=6.0):
 
     hist_x, hist_u, hist_c = [x], [], []
     plan_prev = np.zeros((HORIZON, 2))
-    for i in range(500):
+    for i in range(MAX_STEPS):
         # compute input using MPC
         plan = solve_mpc(x, v_tgt, plan_prev)
         u = plan[0].copy()
