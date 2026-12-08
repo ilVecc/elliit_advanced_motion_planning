@@ -148,9 +148,7 @@ def main():
     
     # record held-out drive identities so results and plots can be reproduced.
     report = {
-        "episodes": {
-            name: [p.name for p in paths] 
-            for name, paths in split.items()}, 
+        "episodes": [path.name for path in split["test"]],
         "metrics": results}
     with open(args.results/"evaluation_report.json", "w") as f:
         json.dump(report, f, indent=2)
