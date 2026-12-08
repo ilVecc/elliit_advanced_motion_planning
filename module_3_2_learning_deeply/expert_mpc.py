@@ -79,40 +79,53 @@ def control_effort(u : Array) -> Array:
 def stage_cost(x : Array, u : Array, v_tgt : float) -> Array:
     return DT * (tracking_penalty(x, v_tgt) + control_effort(u))
 
-def solve_mpc(x : Array, v_tgt : float, plan_init : Array) -> Array:
-    """ Optimize all steering and acceleration inputs over the horizon
-    """
+
+class ExpertMPC:
     
-    def objective(flat_plan : Array):
-        plan = flat_plan.reshape(HORIZON, 2)
-        states = system_simulate(x, plan)
-        costs = stage_cost(states[:-1], plan, v_tgt)
-        return costs.sum() + tracking_penalty(states[-1], v_tgt)
-
-    def state_margins(flat_plan : Array):
-        future = system_simulate(x, flat_plan.reshape(HORIZON, 2))[1:]
-        e_lat, v = future[:, 1], future[:, 3]
-        # SLSQP interprets each entry as a quantity that must be >= 0.
-        return np.concatenate((ROAD_HALF_WIDTH - e_lat, ROAD_HALF_WIDTH + e_lat, v, MAX_SPEED - v))
-
-    result = spy_opt.minimize(
-        objective, 
-        x0=plan_init.ravel(), 
-        method="SLSQP",
-        bounds=INPUT_BOUNDS * HORIZON,
-        constraints=[{"type": "ineq", "fun": state_margins}],
-        options={"ftol": 1e-6, "maxiter": 100},
-    )
+    def __init__(self, horizon : int = HORIZON):
+        self.horizon = horizon
+        self.plan_init : Array
+        self.reset()
+        self._last_plan = self.plan_init.copy()
     
-    if not result.success or state_margins(result.x).min() < -1e-5:
-        raise RuntimeError(f"MPC solve failed at s={x[0]:.2f}: {result.message}")
+    def reset(self):
+        self.plan_init = np.zeros((self.horizon, 2))
     
-    return result.x.reshape(HORIZON, 2)
+    def solve(self, x : Array, v_tgt : float, plan_init : Array) -> Array:
+        """ Optimize all steering and acceleration inputs over the horizon
+        """
+        steps = self.horizon
+        
+        def objective(flat_plan : Array):
+            plan = flat_plan.reshape(steps, 2)
+            states = system_simulate(x, plan)
+            costs = stage_cost(states[:-1], plan, v_tgt)
+            last_cost = tracking_penalty(states[-1], v_tgt)
+            return costs.sum() + last_cost
+
+        def state_margins(flat_plan : Array):
+            future = system_simulate(x, flat_plan.reshape(steps, 2))[1:]
+            e_lat, v = future[:, 1], future[:, 3]
+            # SLSQP interprets each entry as a quantity that must be >= 0.
+            return np.concatenate((ROAD_HALF_WIDTH - e_lat, ROAD_HALF_WIDTH + e_lat, v, MAX_SPEED - v))
+
+        result = spy_opt.minimize(
+            objective, 
+            x0=plan_init.ravel(), 
+            method="SLSQP",
+            bounds=INPUT_BOUNDS * steps,
+            constraints=[{"type": "ineq", "fun": state_margins}],
+            options={"ftol": 1e-6, "maxiter": 100},
+        )
+        
+        if not result.success or state_margins(result.x).min() < -1e-5:
+            raise RuntimeError(f"MPC solve failed at s={x[0]:.2f}: {result.message}")
+        
+        self._last_plan = result.x.reshape(steps, 2)
+        return self._last_plan
 
 
-
-
-def rollout_mpc(x0=(0.0, 0.0, 0.0, 0.0), v_tgt=6.0):
+def rollout_mpc(mpc : ExpertMPC, x0=(0.0, 0.0, 0.0, 0.0), v_tgt=6.0):
     
     x = np.array(x0, dtype=float)
     if not (0 <= x[0] < S_GOAL and abs(x[1]) <= ROAD_HALF_WIDTH and 0 <= x[3] <= MAX_SPEED and 0 < v_tgt <= MAX_SPEED):
@@ -122,7 +135,7 @@ def rollout_mpc(x0=(0.0, 0.0, 0.0, 0.0), v_tgt=6.0):
     plan_prev = np.zeros((HORIZON, 2))
     for i in range(MAX_STEPS):
         # compute input using MPC
-        plan = solve_mpc(x, v_tgt, plan_prev)
+        plan = mpc.solve(x, v_tgt, plan_prev)
         u = plan[0].copy()
         
         # advance system
@@ -218,7 +231,9 @@ def plot_episode(demo : dict, ax=None):
 if __name__ == "__main__":
     x0 = (0.0, 0.8, 0.0, 4.0)
     v_tgt = 6.0
-    demo = rollout_mpc(x0, v_tgt)
+    mpc = ExpertMPC()
+    
+    demo = rollout_mpc(mpc, x0, v_tgt)
     
     np.savez("expert_demo.npz", **demo)
     

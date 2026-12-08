@@ -2,7 +2,7 @@ import argparse
 from pathlib import Path
 import numpy as np
 
-from expert_mpc import rollout_mpc
+from expert_mpc import ExpertMPC, rollout_mpc
 
 
 def main():
@@ -21,11 +21,12 @@ def main():
     x0s[:,0] = np.abs(x0s[:,0])  # only positive s
     x0s[:,3] = np.abs(x0s[:,3])  # only positive v
     v_tgts = rng.normal(6.0, 1.0, (args.n,))
+    mpc = ExpertMPC()
 
     # generate and save episodes
     for i, (x0, v_tgt) in enumerate(zip(x0s, v_tgts)):
         print(f"Running {i+1:03n} : {x0} {v_tgt}")
-        demo = rollout_mpc(x0, v_tgt)
+        demo = rollout_mpc(mpc, x0, v_tgt)
         np.savez(args.output_folder / f"demo_{i+1:03n}.npz", **demo)
 
 
