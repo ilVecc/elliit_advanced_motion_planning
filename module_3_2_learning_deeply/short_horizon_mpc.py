@@ -3,8 +3,9 @@ from numpy.typing import NDArray
 
 import scipy.optimize as spy_opt
 
-from expert_mpc import INPUT_BOUNDS, MAX_SPEED, ROAD_HALF_WIDTH
-from expert_mpc import stage_cost, system_simulate
+from environment import INPUT_BOUNDS, MAX_SPEED, ROAD_HALF_WIDTH, system_simulate
+
+from expert_mpc import stage_cost
 from learned_models import LearnedModels
 
 Array = NDArray[np.float64]

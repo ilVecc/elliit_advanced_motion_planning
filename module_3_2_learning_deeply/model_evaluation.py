@@ -3,14 +3,13 @@ from pathlib import Path
 from tqdm import tqdm
 from collections import defaultdict
 import json
-
 from enum import StrEnum
 
 import numpy as np
 
-from expert_mpc import DT, S_GOAL, INPUT_BOUNDS, MAX_SPEED, ROAD_HALF_WIDTH, MAX_STEPS
-from expert_mpc import stage_cost, system_step
+from environment import DT, INPUT_BOUNDS, MAX_SPEED, ROAD_HALF_WIDTH, S_GOAL, system_step
 
+from expert_mpc import MAX_STEPS, stage_cost
 from learned_models import LearnedModels, load_episodes
 
 

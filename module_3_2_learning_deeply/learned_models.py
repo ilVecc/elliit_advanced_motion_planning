@@ -6,7 +6,7 @@ from sklearn.pipeline import make_pipeline, Pipeline
 from sklearn.preprocessing import StandardScaler, FunctionTransformer
 from sklearn.neural_network import MLPRegressor
 
-from expert_mpc import S_GOAL, INPUT_BOUNDS, _road_curvature
+from environment import S_GOAL, INPUT_BOUNDS, _road_curvature
 
 
 def load_episodes(paths : list[str]):
