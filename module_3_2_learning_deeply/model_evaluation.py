@@ -2,17 +2,16 @@ import argparse
 from pathlib import Path
 from tqdm import tqdm
 from collections import defaultdict
+import json
 
 from enum import StrEnum
 
 import numpy as np
 
-from expert_mpc import DT, S_GOAL, INPUT_BOUNDS, MAX_SPEED, ROAD_HALF_WIDTH
+from expert_mpc import DT, S_GOAL, INPUT_BOUNDS, MAX_SPEED, ROAD_HALF_WIDTH, MAX_STEPS
 from expert_mpc import stage_cost, system_step
 
-import json
-from learned_models import LearnedModels
-from model_training import load_episodes
+from learned_models import LearnedModels, load_episodes
 
 
 class Outcomes(StrEnum):
@@ -36,12 +35,13 @@ def rollout_policy(model, x0=(0.0, 0.0, 0.0, 0.0), v_tgt=6.0):
     tol = 1e-5  # Matches the expert solver's feasibility tolerance.
     outcome = Outcomes.TIMEOUT
 
-    for _ in range(500):
+    for _ in range(MAX_STEPS):
         # compute input using policy
-        u = model.action(x, v_tgt)
+        u = LearnedModels.predict_actions(model, x, v_tgt)
         
         # check input violation
         if not (np.isfinite(u).all() and (lb - tol <= u).all() and (u <= ub + tol).all()):
+            # we will never enter here since `.predict_actions` clips the command
             outcome = Outcomes.INVALID
             break
         
@@ -79,53 +79,52 @@ def rollout_policy(model, x0=(0.0, 0.0, 0.0, 0.0), v_tgt=6.0):
         outcome=outcome)
 
 
-def evaluate(model, test_episodes):
+def evaluate_models(model_policy, model_value, test_episodes):
     
-    if not len(test_episodes):
-        raise ValueError("Provide at least one held-out demonstration.")
-    
-    action_errors, value_errors, start_value_errors, start_values = [], [], [], []
+    u_errs, V_errs, V0_errs, V0 = [], [], [], []
     expert_costs, policy_costs = [], []
     outcomes = defaultdict(int)
 
     for demo in tqdm(test_episodes, desc="Evaluating demos"):
         # A terminal sample has a zero return and no action. Score both networks
         # on the preceding states where a control decision is actually needed.
-        states = demo["states"][:-1]
+        xs = demo["states"][:-1]
         v_tgt = demo["target_speed"]
-        actions = model.action(states, v_tgt)
-        values = model.value(states, v_tgt).reshape(-1)
+        expert_u = demo["controls"]
+        expert_V = demo["cost_to_go"]
+        policy_u = LearnedModels.predict_actions(model_policy, xs, v_tgt)
+        policy_V = LearnedModels.predict_values(model_value, xs, v_tgt)
         
-        act_err = np.abs(actions - demo["controls"])
-        val_err = np.abs(values - demo["cost_to_go"][:-1])
-        action_errors.append(act_err)
-        value_errors.append(val_err)
-        start_value_errors.append(val_err[0])
-        start_values.append(demo["cost_to_go"][0])
+        u_err = np.abs(policy_u - expert_u)
+        V_err = np.abs(policy_V - expert_V[:-1])
+        u_errs.append(u_err)
+        V_errs.append(V_err)
+        V0.append(expert_V[0])
+        V0_errs.append(V_err[0])
 
-        drive = rollout_policy(model, states[0], v_tgt)
+        drive = rollout_policy(model_policy, xs[0], v_tgt)
         
         outcome = drive["outcome"]
         outcomes[outcome] += 1
         
+        # compare costs only on policy successes
         if outcome == Outcomes.SUCCESS:
-            # Compare costs only for matching starts where both runs finished.
             expert_costs.append(demo["stage_costs"].sum())
             policy_costs.append(drive["stage_costs"].sum())
 
-    steering_mae, acceleration_mae = np.concatenate(action_errors).mean(axis=0)
+    steering_mae, acceleration_mae = np.concatenate(u_errs).mean(axis=0)
     return {
         "test_episodes": len(test_episodes),
         "expert_successes": len(test_episodes),  # run_episode only returns on success
         "policy_successes": len(policy_costs),
         "policy_outcomes": dict(outcomes),
-        "steering_mae_deg": float(np.rad2deg(steering_mae)),
-        "acceleration_mae_m_s2": float(acceleration_mae),
-        "value_mae": float(np.concatenate(value_errors).mean()),
-        "initial_value_mae": float(np.mean(start_value_errors)),
-        "mean_true_initial_value": float(np.mean(start_values)),
-        "expert_mean_cost_on_matched_successes": float(np.mean(expert_costs)) if expert_costs else None,
-        "policy_mean_cost_on_matched_successes": float(np.mean(policy_costs)) if policy_costs else None,
+        "u_d_mae": float(np.rad2deg(steering_mae)),  # steering in [deg]
+        "u_a_mae": float(acceleration_mae),  # acceleration in [m/s^2]
+        "V_mae": float(np.concatenate(V_errs).mean()),  # value-function MAE
+        "V0_mae": float(np.mean(V0_errs)),  # initial value-function MAE
+        # "mean_true_V0": float(np.mean(V0)),  # mean true initial value-function
+        "expert_mean_cost_on_successes": float(np.mean(expert_costs)) if expert_costs else None,
+        "policy_mean_cost_on_successes": float(np.mean(policy_costs)) if policy_costs else None,
     }
 
 
@@ -139,16 +138,22 @@ def main():
         raise ValueError("--results must be an existing folder")
     
     split = np.load(args.results/"dataset_split.npz", allow_pickle=True)
-    models = LearnedModels.load(args.results/"models.npz")
+    data_test = load_episodes(split["test"])
     
-    results = evaluate(models, load_episodes(split["test"]))
+    model_policy = LearnedModels.load(args.results/"model_policy.pkl")
+    model_value = LearnedModels.load(args.results/"model_value.pkl")
+    
+    results = evaluate_models(model_policy, model_value, data_test)
     print(json.dumps(results, indent=2))
     
     # record held-out drive identities so results and plots can be reproduced.
     report = {
-        "episodes": {name: [p.name for p in paths] for name, paths in split.items()}, 
+        "episodes": {
+            name: [p.name for p in paths] 
+            for name, paths in split.items()}, 
         "metrics": results}
-    (args.results/"evaluation_report.json").write_text(json.dumps(report, indent=2) + "\n")
+    with open(args.results/"evaluation_report.json", "w") as f:
+        json.dump(report, f, indent=2)
 
 
 
