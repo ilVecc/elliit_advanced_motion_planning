@@ -1,8 +1,7 @@
 """ Path-tracking MPC for a kinematic bicycle.
 
-The rear axle follows a 60 m road section. Road curvature varies with progress
-and goes smoothly to zero at both ends. Crossing the finish near the centerline
-completes the drive. The car keeps its target speed through the finish.
+Crossing the finish near the centerline completes the drive. 
+The car keeps its target speed through the finish.
 """
 
 import numpy as np
@@ -17,8 +16,8 @@ from environment import DT, S_GOAL, INPUT_BOUNDS, MAX_SPEED, ROAD_HALF_WIDTH, _r
 Array = NDArray[np.float64]
 
 
-HORIZON = 12              # number of future inputs optimized at each update
-MAX_STEPS = 500
+HORIZON = 12        # number of future inputs optimized at each update
+MAX_STEPS = 500     # maximum steps in the rollout
 
 
 #
@@ -44,12 +43,11 @@ class ExpertMPC:
     
     def __init__(self, horizon : int = HORIZON):
         self.horizon = horizon
-        self.plan_init : Array
+        self._last_plan : Array
         self.reset()
-        self._last_plan = self.plan_init.copy()
     
     def reset(self):
-        self.plan_init = np.zeros((self.horizon, 2))
+        self._last_plan = np.zeros((self.horizon, 2))
     
     def solve(self, x : Array, v_tgt : float, plan_init : Array) -> Array:
         """ Optimize all steering and acceleration inputs over the horizon
@@ -81,9 +79,15 @@ class ExpertMPC:
         if not result.success or state_margins(result.x).min() < -1e-5:
             raise RuntimeError(f"MPC solve failed at s={x[0]:.2f}: {result.message}")
         
-        self._last_plan = result.x.reshape(steps, 2)
-        return self._last_plan
-
+        return result.x.reshape(steps, 2)
+    
+    def action(self, x : Array, v_tgt : float):
+        plan = self.solve(x, v_tgt, self._last_plan)
+        self._last_plan[:-1] = plan[1:]
+        self._last_plan[-1] = plan[-1]
+        return plan[0].copy()
+    
+    
 
 def rollout_mpc(mpc : ExpertMPC, x0=(0.0, 0.0, 0.0, 0.0), v_tgt=6.0):
     

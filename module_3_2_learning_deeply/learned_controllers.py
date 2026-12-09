@@ -18,14 +18,13 @@ class ShortHorizonMPC:
             raise ValueError("horizon must be a positive number of control steps")
         self.model_value = model_value
         self.horizon = horizon
-        self.plan_init : Array
+        self._last_plan : Array
         self.reset()
-        self._last_plan = self.plan_init.copy()
 
     def reset(self):
-        self.plan_init = np.zeros((self.horizon, 2))
+        self._last_plan = np.zeros((self.horizon, 2))
 
-    def _solve(self, x : Array, v_tgt : float):
+    def solve(self, x : Array, v_tgt : float, plan_init : Array):
         """ Solve for a fixed number of steps with or without a finish on the last one.
         """
         steps = self.horizon
@@ -34,7 +33,7 @@ class ShortHorizonMPC:
             plan = flat_plan.reshape(steps, 2)
             states = system_simulate(x, plan)
             costs = stage_cost(states[:-1], plan, v_tgt)
-            future_costs = float(LearnedModels.predict_values(self.model_value, states[-1], v_tgt))
+            future_costs = float(LearnedModels.predict_values(self.model_value, states[-1], v_tgt)[0])
             return costs.sum() + future_costs
 
         def state_margins(flat_plan : Array):
@@ -45,7 +44,7 @@ class ShortHorizonMPC:
 
         result = spy_opt.minimize(
             objective, 
-            x0=self.plan_init[:steps].ravel(), 
+            x0=plan_init[:steps].ravel(), 
             method="SLSQP",
             bounds=INPUT_BOUNDS * steps,
             constraints=[{"type": "ineq", "fun": state_margins}],
@@ -54,5 +53,24 @@ class ShortHorizonMPC:
         if not result.success or state_margins(result.x).min() < -1e-5:
             raise RuntimeError(f"MPC solve failed at s={x[0]:.2f}: {result.message}")
         
-        self._last_plan = result.x.reshape(steps, 2)
-        return self._last_plan
+        return result.x.reshape(steps, 2)
+        
+    def action(self, x : Array, v_tgt : float):
+        plan = self.solve(x, v_tgt, self._last_plan)
+        self._last_plan[:-1] = plan[1:]
+        self._last_plan[-1] = plan[-1]
+        return plan[0].copy()
+
+
+class PolicyController():
+
+    def __init__(self, model_policy):
+        self.model_policy = model_policy
+        self.reset()
+
+    def reset(self):
+        pass
+
+    def action(self, x : Array, v_tgt : float):
+        return LearnedModels.predict_actions(self.model_policy, x, v_tgt)
+        

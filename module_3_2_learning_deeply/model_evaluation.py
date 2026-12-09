@@ -19,6 +19,7 @@ class Outcomes(StrEnum):
     VIOLATION = "state constraint violation",
     SUCCESS = "success",
     MISSED = "missed goal",
+    FAILURE = "solver failure",
     
     
 

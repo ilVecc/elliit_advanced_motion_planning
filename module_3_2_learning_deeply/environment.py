@@ -20,6 +20,8 @@ INPUT_BOUNDS = [
 #
 # ROAD MODEL
 #
+# Road curvature varies with progress and goes smoothly to zero at both ends. 
+#
 
 def _road_curvature(s : float) -> float:
     """ Signed centerline curvature [1/m], positive is a left turn.
@@ -33,6 +35,8 @@ def _road_curvature(s : float) -> float:
 
 #
 # BICYCLE MODEL
+#
+# The rear axle follows a 60 m road section. 
 #
 
 def system_step(x : Array, u : Array) -> Array:
@@ -51,4 +55,14 @@ def system_simulate(x : Array, plan : Array) -> Array:
     for i, u in enumerate(plan):
         xs[i+1] = system_step(xs[i], u)
     return xs
+
+
+def system_step_scenario_nominal(x : Array, u : Array):
+    pass
+
+def system_step_scenario_lateral_impulse(x : Array, u : Array):
+    pass
+
+def system_step_scenario_wheelbase_mismatch(x : Array, u : Array):
+    pass
 
