@@ -16,8 +16,8 @@ from environment import DT, S_GOAL, INPUT_BOUNDS, MAX_SPEED, ROAD_HALF_WIDTH, _r
 Array = NDArray[np.float64]
 
 
-HORIZON = 12        # number of future inputs optimized at each update
-MAX_STEPS = 500     # maximum steps in the rollout
+HORIZON = 15         # number of future inputs optimized at each update
+MAX_STEPS = 1000     # maximum steps in the rollout
 
 
 #
@@ -25,9 +25,9 @@ MAX_STEPS = 500     # maximum steps in the rollout
 #
 
 def tracking_penalty(x : Array, v_tgt : float) -> Array:
-    cost_e_lat = 8.0
-    cost_e_psi = 3.0
-    cost_v = 1.0
+    cost_e_lat = 9.0
+    cost_e_psi = 4.0
+    cost_v = 1.5
     return cost_e_lat * x[..., 1] ** 2  +  cost_e_psi * x[..., 2] ** 2  +  cost_v * (x[..., 3] - v_tgt) ** 2
 
 def control_effort(u : Array) -> Array:
@@ -167,6 +167,7 @@ def plot_episode(demo : dict, ax=None):
     from matplotlib.collections import LineCollection
     if ax is None:
         _, ax = plt.subplots(figsize=(8, 5), layout="constrained")
+    if not ax.lines:
         # plot road
         ax.fill(np.r_[road_x + dx, (road_x - dx)[::-1]],
                 np.r_[road_y + dy, (road_y - dy)[::-1]], color="whitesmoke")

@@ -1,7 +1,6 @@
 import argparse
 import csv
 import json
-import os
 from tqdm import tqdm
 from pathlib import Path
 from time import perf_counter_ns
@@ -11,7 +10,7 @@ import numpy as np
 from environment import DT, INPUT_BOUNDS, MAX_SPEED, ROAD_HALF_WIDTH, S_GOAL, WHEELBASE, system_step
 
 from expert_mpc import ExpertMPC, HORIZON, MAX_STEPS, stage_cost
-from learned_controllers import ShortHorizonMPC, PolicyController
+from learned_controllers import ShortHorizonMPC, SHORT_HORIZON, PolicyController
 from learned_models import LearnedModels
 from model_evaluation import Outcomes
 
@@ -20,8 +19,8 @@ warnings.filterwarnings("ignore")
     
 
 SCENARIOS = ("nominal", "lateral_impulse", "wheelbase_mismatch")
-IMPULSE_M = 0.65
-PLANT_WHEELBASE_RATIO = 1.25
+IMPULSE_MAGNITUDE = 0.45
+WHEELBASE_MISMATCH_RATIO = 1.15
 
 
 
@@ -43,6 +42,7 @@ def rollout_controller(controller, x0, v_tgt, scenario="nominal", impulse_sign=1
     tol = 1e-5  # Expert solver's constraint tolerance.
     outcome, detail = Outcomes.TIMEOUT, ""
     controller.reset()
+    e_lat_final = np.inf
     
     for _ in range(MAX_STEPS):
         time_init = perf_counter_ns()
@@ -63,11 +63,11 @@ def rollout_controller(controller, x0, v_tgt, scenario="nominal", impulse_sign=1
         if scenario == "wheelbase_mismatch":
             # Only the plant yaw rate changes; every controller predicts nominally.
             nominal_yaw_rate = x[3] * np.tan(u[0]) / WHEELBASE
-            x_new[2] += DT * nominal_yaw_rate * (1.0 / PLANT_WHEELBASE_RATIO - 1.0)
+            x_new[2] += DT * nominal_yaw_rate * (1.0 / WHEELBASE_MISMATCH_RATIO - 1.0)
         
         if scenario == "lateral_impulse" and impulse_when < 0 and x_new[0] >= impulse_station:
             impulse_when = len(hist_x) - 1
-            x_new[1] += impulse_sign * IMPULSE_M
+            x_new[1] += impulse_sign * IMPULSE_MAGNITUDE
         
         hist_x.append(x_new)
         hist_u.append(u)
@@ -190,7 +190,7 @@ def main():
     CONTROLLERS = {
         "expert": ExpertMPC(),
         "policy": PolicyController(model_policy=LearnedModels.load(args.models/"model_policy.pkl")),
-        "short_value": ShortHorizonMPC(model_value=LearnedModels.load(args.models/"model_value.pkl"), horizon=3),
+        "short_value": ShortHorizonMPC(model_value=LearnedModels.load(args.models/"model_value.pkl"), horizon=SHORT_HORIZON),
     }
     
     args.output.mkdir(parents=True, exist_ok=True)
@@ -218,7 +218,7 @@ def main():
                     episode=str(path), 
                     scenario=scenario, 
                     controller=ctrl_name,
-                    requested_shift_m=sign * IMPULSE_M if scenario == "lateral_impulse" else 0.0,
+                    requested_shift_m=sign * IMPULSE_MAGNITUDE if scenario == "lateral_impulse" else 0.0,
                     trajectory=str(trajectory.relative_to(args.output)), 
                     **episode_metrics(drive)))
         
@@ -233,8 +233,8 @@ def main():
             dt_s=DT, 
             expert_horizon=HORIZON, 
             short_horizon=3,
-            impulse_m=IMPULSE_M, 
-            plant_wheelbase_ratio=PLANT_WHEELBASE_RATIO,
+            impulse_m=IMPULSE_MAGNITUDE, 
+            plant_wheelbase_ratio=WHEELBASE_MISMATCH_RATIO,
             nominal_wheelbase_m=WHEELBASE, 
             lane_half_width_m=ROAD_HALF_WIDTH,
             finish_tolerance_m=0.2, 

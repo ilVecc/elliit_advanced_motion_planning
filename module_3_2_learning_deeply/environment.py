@@ -4,16 +4,16 @@ from numpy.typing import NDArray
 Array = NDArray[np.float64]
 
 # environment parameters
-DT = 0.2                  # seconds per control update
-S_GOAL = 60.0             # m along the centerline
-ROAD_HALF_WIDTH = 1.75    # m from the centerline
+DT = 0.05                 # seconds per control update
+S_GOAL = 65.0             # m along the centerline
+ROAD_HALF_WIDTH = 1.55    # m from the centerline
 
 # bike parameters
-WHEELBASE = 2.7     # [m]
-MAX_SPEED = 10.0    # [m/s]
+WHEELBASE = 1.3     # [m]
+MAX_SPEED = 15.0    # [m/s]
 INPUT_BOUNDS = [
-    (-0.45, 0.45),  # steering angle [rad]
-    (-3.0, 2.0),    # acceleration [m/s²])
+    (-np.deg2rad(35), np.deg2rad(35)),  # steering angle [rad]
+    (-3.0, 2.0),                        # acceleration [m/s²])
 ]
 
 
@@ -23,7 +23,7 @@ INPUT_BOUNDS = [
 # Road curvature varies with progress and goes smoothly to zero at both ends. 
 #
 
-def _road_curvature(s : float) -> float:
+def _road_curvature_simple(s : float) -> float:
     """ Signed centerline curvature [1/m], positive is a left turn.
         This road formula is just an example, to see the road trajectory, 
         recall that curvature in a plane is simply the second derivative 
@@ -32,6 +32,32 @@ def _road_curvature(s : float) -> float:
     if 0.0 < s < S_GOAL:
         return np.sin(np.pi * s / S_GOAL) ** 2 / 35.0
     return 0.0
+
+def _road_curvature_large(s : float) -> float:
+    """ Signed centerline curvature [1/m], positive is a left turn.
+        This road formula is just an example, to see the road trajectory, 
+        recall that curvature in a plane is simply the second derivative 
+        of the path, so take two integrals (see `plot_episode`).
+    """
+    if 0.0 < s < S_GOAL:
+        return np.sin(4*np.pi * s / S_GOAL) ** 2 / 6.0
+    return 0.0
+
+def _road_curvature_complex(s : float) -> float:
+    """ Signed centerline curvature [1/m], positive is a left turn.
+        This road formula is just an example, to see the road trajectory, 
+        recall that curvature in a plane is simply the second derivative 
+        of the path, so take two integrals (see `plot_episode`).
+    """
+    if 0.0 < s < S_GOAL:
+        return np.cos(4.9*np.pi*s/S_GOAL) * np.sin(3.32*np.pi * s / S_GOAL) ** 2 / 1.7
+    return 0.0
+
+
+# _road_curvature = _road_curvature_simple  # __OLD__
+# _road_curvature = _road_curvature_large
+_road_curvature = _road_curvature_complex  # __OKISH__  __BROKEN__
+
 
 #
 # BICYCLE MODEL

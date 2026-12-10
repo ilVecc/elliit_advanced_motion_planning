@@ -7,8 +7,8 @@ from expert_mpc import ExpertMPC, rollout_mpc
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("n", type=int, default=100)
-    parser.add_argument("output_folder", type=Path, default=Path("demos_dataset"))
+    parser.add_argument("--n", type=int, default=100)
+    parser.add_argument("--output_folder", type=Path, default=Path("demos_dataset"))
     parser.add_argument("--seed", type=int, default=11122026)
     args = parser.parse_args()
     

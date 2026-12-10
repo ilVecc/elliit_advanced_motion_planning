@@ -30,7 +30,7 @@ class LearnedModels:
     """ A steering/acceleration policy and an expert cost-to-go estimate.
     """
 
-    EPOCHS_PLATEAU = 65
+    EPOCHS_PLATEAU = 100
 
     @classmethod
     def get_model(cls, kind : str, seed : int = None) -> Pipeline:
@@ -39,7 +39,7 @@ class LearnedModels:
             return make_pipeline(
                 ss,
                 MLPRegressor(
-                    hidden_layer_sizes=(48, 32), 
+                    hidden_layer_sizes=(64, 64, 48, 48), 
                     activation="tanh", 
                     loss="squared_error",
                     solver="adam", 
@@ -57,7 +57,7 @@ class LearnedModels:
             return make_pipeline(
                 ss,
                 MLPRegressor(
-                    hidden_layer_sizes=(48, 32), 
+                    hidden_layer_sizes=(64, 64, 48, 48), 
                     activation="tanh", 
                     loss="squared_error",
                     solver="adam", 

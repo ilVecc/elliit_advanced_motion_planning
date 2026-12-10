@@ -5,15 +5,17 @@ import scipy.optimize as spy_opt
 
 from environment import INPUT_BOUNDS, MAX_SPEED, ROAD_HALF_WIDTH, system_simulate
 
-from expert_mpc import stage_cost
+from expert_mpc import HORIZON, stage_cost
 from learned_models import LearnedModels
 
 Array = NDArray[np.float64]
 
 
+SHORT_HORIZON = int(0.2*HORIZON)
+
 class ShortHorizonMPC:
 
-    def __init__(self, model_value, horizon : int):
+    def __init__(self, model_value, horizon : int = SHORT_HORIZON):
         if horizon < 1:
             raise ValueError("horizon must be a positive number of control steps")
         self.model_value = model_value

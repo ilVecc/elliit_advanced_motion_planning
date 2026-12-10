@@ -28,11 +28,11 @@
     "policy_outcomes": {
       "success": 20
     },
-    "u_d_mae": 0.5189161969402281,
-    "u_a_mae": 0.016427101977300528,
-    "V_mae": 33.453024509453485,
-    "V0_mae": 1.6487619856137505,
-    "expert_mean_cost_on_successes": 39.56758446310725,
-    "policy_mean_cost_on_successes": 40.35549533490594
+    "u_d_mae": 0.23501761517104944,
+    "u_a_mae": 0.0038942328821886863,
+    "V_mae": 45.3828892700505,
+    "V0_mae": 0.9537082635096716,
+    "expert_mean_cost_on_successes": 52.03594539040843,
+    "policy_mean_cost_on_successes": 52.13855956693798
   }
 }
