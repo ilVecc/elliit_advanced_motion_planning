@@ -35,8 +35,8 @@ def plot_comparison(directory):
     
     # print(comparison_data.head())
     
-    fig, axes = plt.subplots(2, 2, figsize=(10, 10))
-    cost_ax, recovery_ax, time_ax, _ = axes.flatten()
+    fig, axes = plt.subplots(1, 3, figsize=(18, 6))
+    cost_ax, recovery_ax, time_ax = axes.flatten()
     
     # costs plot
     sns.violinplot(comparison_data, x="scenario", y="realized_cost", hue="controller", ax=cost_ax)
@@ -95,7 +95,7 @@ def plot_comparison(directory):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results", type=Path, default=Path("comparison_results"))
-    parser.add_argument("--output", type=Path, default=Path("comparison.png"))
+    parser.add_argument("--output", type=Path, default=Path("imgs/controllers_comparison.png"))
     args = parser.parse_args()
     
     plot_comparison(args.results).savefig(args.output, dpi=170, bbox_inches="tight")

@@ -13,7 +13,7 @@ python3 draw_demos.py
 ```
 
 It will display something like this:
-![snapshot of the result](expert_demos.png)
+![snapshot of the result](imgs/expert_demos.png)
 
 
 # Network training
@@ -44,15 +44,20 @@ The final results can be visualized using
 ```bash
 python3 draw_trajectories.py
 ```
+resulting in a display like the one below
+![trajectories of the controllers](imgs/controllers_trajectories.png)
 and compared using
 ```bash
 python3 plot_comparison.py
 ```
+which should show plots like the one below
+![comparison of the controllers](imgs/controllers_comparison.png)
 
+Surprisingly, the `short_value` controller is not faster than the `expert` controller, which is not expected at all (perhaps there's a mistake somewhere in the code, or in the training).
 
 
 
 ## AI usage disclaimer
 _Counter-Vibed._
 
-Most files have been AI-generated, but heavily modified from initial proposed code.
+Heavily modified from initial AI-proposed code. Now, essentially no AI is left.

@@ -15,7 +15,7 @@ def main():
     args = parser.parse_args()
     
     
-    fig, ax = plt.subplots(3,3, sharex=True, sharey=True)
+    fig, ax = plt.subplots(3,3, sharex=True, sharey=True, figsize=(15,12))
     for i, scenario in enumerate(sorted(args.data_folder.glob("*"))):
         if not scenario.is_dir():
             continue
@@ -29,6 +29,7 @@ def main():
             ax[i][j].set_ylabel(f"{scenario.stem}")
     fig.supxlabel("Controller")
     fig.supylabel("Scenario")
+    fig.tight_layout()
     plt.show()
 
 if __name__ == "__main__":
