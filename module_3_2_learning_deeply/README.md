@@ -56,6 +56,10 @@ which should show plots like the one below
 Surprisingly, the `short_value` controller is not faster than the `expert` controller, which is not expected at all (perhaps there's a mistake somewhere in the code, or in the training).
 
 
+# Environment variations
+
+Feel free to change portions of code in `environment.py` to play around with different roads and settings.
+
 
 ## AI usage disclaimer
 _Counter-Vibed._
